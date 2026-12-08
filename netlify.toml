@@ -1,0 +1,18 @@
+# Netlify hosts the static page in /frontend.
+# API calls are proxied to the ASP.NET Core API running on Render,
+# so the page can keep using relative /api/... URLs (no CORS needed).
+[build]
+  publish = "frontend"
+  command = ""
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://dotnet-currency-converter-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/health"
+  to = "https://dotnet-currency-converter-api.onrender.com/health"
+  status = 200
+  force = true
