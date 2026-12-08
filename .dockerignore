@@ -1,0 +1,4 @@
+**/bin/
+**/obj/
+frontend/
+.git/

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Currency Converter</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#1c2333; --muted:#6b7385; --accent:#3b5bdb; --err:#c92a2a; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); }
+  .card { background:var(--card); width:min(440px, 92vw); padding:28px; border-radius:16px;
+          box-shadow:0 10px 30px rgba(20,30,60,.08); }
+  h1 { margin:0 0 20px; font-size:1.4rem; }
+  p.sub { margin:0 0 20px; color:var(--muted); font-size:.9rem; }
+  label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:4px; }
+  input, select { width:100%; padding:10px 12px; font-size:1rem; border:1px solid #d5d9e4; border-radius:10px; background:#fff; }
+  .row { display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:end; margin-top:14px; }
+  button { cursor:pointer; border:0; border-radius:10px; font-size:1rem; }
+  #swap { padding:10px 12px; background:#eef1fa; }
+  #go { width:100%; margin-top:18px; padding:12px; background:var(--accent); color:#fff; font-weight:600; }
+  #result { margin-top:20px; min-height:3.2em; }
+  .big { font-size:1.5rem; font-weight:700; }
+  .small { color:var(--muted); font-size:.85rem; margin-top:4px; }
+  .error { color:var(--err); }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Currency Converter</h1>
+
+    <label for="amount">Amount</label>
+    <input id="amount" type="number" min="0" step="any" value="100" />
+
+    <div class="row">
+      <div><label for="from">From</label><select id="from"></select></div>
+      <button id="swap" title="Swap" aria-label="Swap currencies">&#8644;</button>
+      <div><label for="to">To</label><select id="to"></select></div>
+    </div>
+
+    <button id="go">Convert</button>
+    <div id="result" aria-live="polite"></div>
+  </main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fallback = ["USD","EUR","GBP","INR","JPY","CAD","AUD","CHF","CNY","MXN"];
+
+async function loadCurrencies() {
+  let list;
+  try {
+    const res = await fetch("/api/currencies");
+    if (!res.ok) throw new Error();
+    list = (await res.json()).map(c => ({ code: c.code, name: c.name }));
+  } catch { list = fallback.map(code => ({ code, name: code })); }
+
+  for (const sel of [$("from"), $("to")])
+    sel.innerHTML = list.map(c => `<option value="${c.code}">${c.code} - ${c.name}</option>`).join("");
+  $("from").value = "USD";
+  $("to").value = "INR";
+}
+
+async function convert() {
+  const out = $("result");
+  out.textContent = "Converting...";
+  const q = new URLSearchParams({ amount: $("amount").value, from: $("from").value, to: $("to").value });
+  try {
+    const res = await fetch(`/api/convert?${q}`);
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = data.errors ? Object.values(data.errors).flat().join(" ") : (data.detail || data.title);
+      out.innerHTML = `<span class="error">${msg}</span>`;
+      return;
+    }
+    const fmt = n => Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    out.innerHTML = `<div class="big">${fmt(data.amount)} ${data.from} = ${fmt(data.converted)} ${data.to}</div>
+                     <div class="small">1 ${data.from} = ${data.rate} ${data.to} - rate date ${data.date}</div>`;
+  } catch {
+    out.innerHTML = `<span class="error">Could not reach the API.</span>`;
+  }
+}
+
+$("go").addEventListener("click", convert);
+$("amount").addEventListener("keydown", e => { if (e.key === "Enter") convert(); });
+$("swap").addEventListener("click", () => { [$("from").value, $("to").value] = [$("to").value, $("from").value]; convert(); });
+loadCurrencies();
+</script>
+</body>
+</html>
